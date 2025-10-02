@@ -1,0 +1,11 @@
+# requirements.txt
+transformers>=4.30.0
+sentence-transformers>=2.2.0
+torch>=2.0.0
+faiss-cpu>=1.7.4
+PyMuPDF>=1.22.0
+Pillow>=9.5.0
+numpy>=1.24.0
+rank-bm25>=0.2.2
+google-generativeai>=0.3.0
+pytesseract>=0.3.10

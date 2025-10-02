@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fanuc RAG Assistant</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            margin-top: 10px;
+        }
+
+        .status-online {
+            background: #10b981;
+            color: white;
+        }
+
+        .status-offline {
+            background: #ef4444;
+            color: white;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        .chat-container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            height: 600px;
+        }
+
+        .chat-header {
+            padding: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .chat-header h2 {
+            color: #333;
+            font-size: 1.3em;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #f9fafb;
+        }
+
+        .message {
+            margin-bottom: 20px;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message-user {
+            text-align: right;
+        }
+
+        .message-bubble {
+            display: inline-block;
+            max-width: 80%;
+            padding: 15px 20px;
+            border-radius: 15px;
+            text-align: left;
+        }
+
+        .message-user .message-bubble {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .message-assistant .message-bubble {
+            background: white;
+            color: #333;
+            border: 2px solid #e5e7eb;
+        }
+
+        .message-assistant .message-bubble h3 {
+            color: #667eea;
+            margin-top: 15px;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .message-assistant .message-bubble ul,
+        .message-assistant .message-bubble ol {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+
+        .message-assistant .message-bubble li {
+            margin: 5px 0;
+        }
+
+        .sources {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e5e7eb;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .source-item {
+            margin: 5px 0;
+            padding: 8px;
+            background: #f9fafb;
+            border-radius: 5px;
+        }
+
+        .loading {
+            text-align: center;
+            color: #667eea;
+            padding: 20px;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .chat-input-container {
+            padding: 20px;
+            border-top: 2px solid #f0f0f0;
+            background: white;
+        }
+
+        .chat-input-form {
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #e5e7eb;
+            border-radius: 10px;
+            font-size: 1em;
+            font-family: inherit;
+            transition: border-color 0.3s;
+        }
+
+        .chat-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .send-button {
+            padding: 15px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .send-button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .send-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .quick-questions {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .quick-questions h3 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .quick-question-btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            background: #f9fafb;
+            border: 2px solid #e5e7eb;
+            border-radius: 10px;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.95em;
+        }
+
+        .quick-question-btn:hover {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+            transform: translateX(5px);
+        }
+
+        .error-message {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Fanuc RAG Assistant</h1>
+            <p>Ask questions about your Fanuc CRX Educational Cell Manual</p>
+            <span class="status-badge" id="statusBadge">Checking connection...</span>
+        </div>
+
+        <div class="main-content">
+            <div class="chat-container">
+                <div class="chat-header">
+                    <h2>Chat</h2>
+                </div>
+                
+                <div class="chat-messages" id="chatMessages">
+                    <div class="message message-assistant">
+                        <div class="message-bubble">
+                            <strong>Welcome!</strong> I can help you with:
+                            <ul>
+                                <li>Emergency stop procedures</li>
+                                <li>Alarm troubleshooting (e.g., SRVO-062)</li>
+                                <li>Maintenance checklists</li>
+                                <li>Robot calibration procedures</li>
+                                <li>Safety protocols</li>
+                            </ul>
+                            Ask me anything about your Fanuc manual!
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chat-input-container">
+                    <form class="chat-input-form" id="chatForm">
+                        <input 
+                            type="text" 
+                            class="chat-input" 
+                            id="messageInput" 
+                            placeholder="Ask a question about the Fanuc manual..."
+                            autocomplete="off"
+                        >
+                        <button type="submit" class="send-button" id="sendButton">Send</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="quick-questions">
+                <h3>Quick Questions</h3>
+                <button class="quick-question-btn" onclick="askQuestion('How to perform emergency stop?')">
+                    How to perform emergency stop?
+                </button>
+                <button class="quick-question-btn" onclick="askQuestion('SRVO-062 alarm troubleshooting')">
+                    SRVO-062 alarm troubleshooting
+                </button>
+                <button class="quick-question-btn" onclick="askQuestion('Weekly maintenance checklist')">
+                    Weekly maintenance checklist
+                </button>
+                <button class="quick-question-btn" onclick="askQuestion('Robot calibration procedure')">
+                    Robot calibration procedure
+                </button>
+                <button class="quick-question-btn" onclick="askQuestion('What are the safety precautions?')">
+                    What are the safety precautions?
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:5000';
+        const chatMessages = document.getElementById('chatMessages');
+        const chatForm = document.getElementById('chatForm');
+        const messageInput = document.getElementById('messageInput');
+        const sendButton = document.getElementById('sendButton');
+        const statusBadge = document.getElementById('statusBadge');
+
+        // Check API health on load
+        async function checkHealth() {
+            try {
+                const response = await fetch(`${API_URL}/health`);
+                if (response.ok) {
+                    const data = await response.json();
+                    statusBadge.textContent = `✓ Online (${data.total_chunks} chunks loaded)`;
+                    statusBadge.className = 'status-badge status-online';
+                } else {
+                    throw new Error('API not responding');
+                }
+            } catch (error) {
+                statusBadge.textContent = '✗ Offline - Check if API is running';
+                statusBadge.className = 'status-badge status-offline';
+            }
+        }
+
+        // Add message to chat
+        function addMessage(text, isUser = false) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'message-user' : 'message-assistant'}`;
+            
+            const bubbleDiv = document.createElement('div');
+            bubbleDiv.className = 'message-bubble';
+            
+            if (isUser) {
+                bubbleDiv.textContent = text;
+            } else {
+                // Parse markdown-style formatting
+                bubbleDiv.innerHTML = formatAnswer(text);
+            }
+            
+            messageDiv.appendChild(bubbleDiv);
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // Format answer with basic markdown support
+        function formatAnswer(text) {
+            return text
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n\n/g, '<br><br>')
+                .replace(/\n/g, '<br>')
+                .replace(/###\s*(.+?)(<br>|$)/g, '<h3>$1</h3>')
+                .replace(/•\s*/g, '<li>')
+                .replace(/(<li>.*?<br>)/g, '<ul>$1</ul>');
+        }
+
+        // Add loading indicator
+        function addLoading() {
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'loading';
+            loadingDiv.id = 'loadingIndicator';
+            loadingDiv.innerHTML = '<div class="loading-spinner"></div> Thinking...';
+            chatMessages.appendChild(loadingDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // Remove loading indicator
+        function removeLoading() {
+            const loading = document.getElementById('loadingIndicator');
+            if (loading) {
+                loading.remove();
+            }
+        }
+
+        // Send question to API
+        async function askQuestion(question) {
+            if (!question.trim()) return;
+
+            // Add user message
+            addMessage(question, true);
+            messageInput.value = '';
+            sendButton.disabled = true;
+            
+            // Add loading
+            addLoading();
+
+            try {
+                const response = await fetch(`${API_URL}/query`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        question: question,
+                        top_k: 5
+                    })
+                });
+
+                removeLoading();
+
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    // Add answer
+                    let fullResponse = data.answer;
+                    
+                    // Add sources
+                    if (data.sources && data.sources.length > 0) {
+                        fullResponse += '\n\n<div class="sources"><strong>📚 Sources:</strong><br>';
+                        data.sources.forEach((source, index) => {
+                            fullResponse += `<div class="source-item">
+                                ${index + 1}. [${source.type}] ${source.section} - Page ${source.page}
+                            </div>`;
+                        });
+                        fullResponse += '</div>';
+                    }
+                    
+                    addMessage(fullResponse);
+                } else {
+                    throw new Error('API request failed');
+                }
+            } catch (error) {
+                removeLoading();
+                addMessage('<div class="error-message">⚠️ Error: Could not connect to the API. Make sure the Flask server is running on http://localhost:5000</div>');
+            } finally {
+                sendButton.disabled = false;
+                messageInput.focus();
+            }
+        }
+
+        // Handle form submission
+        chatForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const question = messageInput.value.trim();
+            if (question) {
+                askQuestion(question);
+            }
+        });
+
+        // Check health on load
+        checkHealth();
+        
+        // Re-check health every 30 seconds
+        setInterval(checkHealth, 30000);
+    </script>
+</body>
+</html>
